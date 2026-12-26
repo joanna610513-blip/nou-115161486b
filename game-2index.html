@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>塔羅占卜島 — 復古占卜手札</title>
+  <style>
+    /* =========================
+       復古羊皮紙文青風色票變數
+       ========================= */
+    :root {
+      --bg-outer: #2c2118;
+      --parchment-light: #f6efe2;
+      --parchment-mid: #eadbc3;
+      --parchment-dark: #d8c3a3;
+      --ink-main: #3b2a1e;
+      --ink-muted: #6e5846;
+      --forest-green: #244738;
+      --forest-dark: #173025;
+      --brass-gold: #b0894c;
+      --card-back-bg: #1f3c30;
+      --shadow-soft: 0 10px 28px rgba(44, 33, 24, 0.16);
+      --shadow-card: 0 8px 20px rgba(36, 56, 45, 0.22);
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+      --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px 14px 48px;
+      font-family: var(--font-sans);
+      line-height: 1.65;
+      color: var(--ink-main);
+      background:
+        radial-gradient(circle at top, rgba(176, 137, 76, 0.18), transparent 55%),
+        linear-gradient(160deg, #35271c 0%, #231912 100%);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    /* 手札主頁容器 */
+    .journal-sheet {
+      width: 100%;
+      max-width: 980px;
+      background: linear-gradient(180deg, var(--parchment-light) 0%, var(--parchment-mid) 100%);
+      border: 1px solid rgba(176, 137, 76, 0.55);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45), inset 0 0 0 8px rgba(246, 239, 226, 0.55);
+      padding: 28px 22px 36px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 細緻內框裝飾線 */
+    .journal-sheet::before {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border: 1px dashed rgba(110, 88, 70, 0.35);
+      border-radius: calc(var(--radius-lg) - 6px);
+      pointer-events: none;
+    }
+
+    /* =========================
+       1. 島嶼手札標題區
+       ========================= */
+    header.journal-header {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+      padding-bottom: 20px;
+      border-bottom: 1px solid rgba(110, 88, 70, 0.25);
+    }
+
+    .island-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      letter-spacing: 0.14em;
+      color: var(--forest-green);
+      background: rgba(36, 71, 56, 0.08);
+      border: 1px solid rgba(36, 71, 56, 0.25);
+      padding: 4px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1.journal-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.8rem, 4vw, 2.55rem);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--forest-dark);
+    }
+
+    .journal-subtitle {
+      margin: 8px auto 0;
+      max-width: 580px;
+      font-size: 0.96rem;
+      color: var(--ink-muted);
+      font-family: var(--font-serif);
+    }
+
+    /* =========================
+       2. 牌陣與抽牌操作區
+       ========================= */
+    .controls-section {
+      position: relative;
+      z-index: 1;
+      margin-top: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .spread-selector {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .spread-btn {
+      appearance: none;
+      background: rgba(255, 250, 240, 0.72);
+      color: var(--ink-main);
+      border: 1px solid rgba(110, 88, 70, 0.35);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+      min-height: 44px;
+      font-family: var(--font-serif);
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .spread-btn:hover {
+      border-color: var(--forest-green);
+      background: rgba(255, 252, 245, 0.98);
+      transform: translateY(-1px);
+    }
+
+    .spread-btn.active {
+      background: var(--forest-green);
+      color: #f8f3e8;
+      border-color: var(--forest-dark);
+      box-shadow: 0 4px 12px rgba(36, 71, 56, 0.25);
+    }
+
+    .spread-desc {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      text-align: center;
+      max-width: 620px;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 2px;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      appearance: none;
+      border-radius: var(--radius-md);
+      padding: 11px 22px;
+      min-height: 44px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #2d5745 0%, var(--forest-dark) 100%);
+      color: #fbf7ee;
+      border: 1px solid var(--forest-dark);
+      box-shadow: 0 6px 16px rgba(23, 48, 37, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 249, 238, 0.85);
+      color: var(--ink-main);
+      border: 1px solid var(--brass-gold);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #fffdf8;
+      border-color: var(--forest-green);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .status-note {
+      min-height: 24px;
+      font-size: 0.9rem;
+      color: var(--forest-green);
+      font-weight: 500;
+      text-align: center;
+    }
+
+    /* =========================
+       3. 牌陣展示與解析手札區
+       ========================= */
+    main.reading-area {
+      position: relative;
+      z-index: 1;
+      margin-top: 14px;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    .slot-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(255, 250, 240, 0.55);
+      border: 1px solid rgba(176, 137, 76, 0.35);
+      border-radius: var(--radius-lg);
+      padding: 16px 14px 18px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .slot-position-label {
+      font-family: var(--font-serif);
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--forest-green);
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    /* 3D 翻牌容器 */
+    .tarot-stage {
+      width: 100%;
+      max-width: 210px;
+      aspect-ratio: 2 / 3.2;
+      perspective: 1000px;
+      cursor: pointer;
+    }
+
+    .tarot-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .tarot-stage.is-flipped .tarot-inner {
+      transform: rotateY(180deg);
+    }
+
+    .tarot-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 牌背設計 */
+    .tarot-back {
+      background:
+        radial-gradient(circle at center, rgba(176, 137, 76, 0.18), transparent 70%),
+        linear-gradient(155deg, #274c3c 0%, var(--card-back-bg) 100%);
+      border: 2px solid var(--brass-gold);
+      padding: 12px;
+      color: #f3e6cb;
+      text-align: center;
+    }
+
+    .tarot-back-frame {
+      width: 100%;
+      height: 100%;
+      border: 1px solid rgba(235, 206, 152, 0.55);
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+    }
+
+    .tarot-back-hint {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      color: #e7d2a6;
+      background: rgba(0, 0, 0, 0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    /* 牌面設計 */
+    .tarot-front {
+      transform: rotateY(180deg);
+      background: linear-gradient(180deg, #fcf8ef 0%, #f1e5cf 100%);
+      border: 2px solid var(--brass-gold);
+      padding: 10px 10px 12px;
+      color: var(--ink-main);
+    }
+
+    .card-numeral {
+      font-family: var(--font-serif);
+      font-size: 0.74rem;
+      letter-spacing: 0.14em;
+      color: var(--ink-muted);
+    }
+
+    .card-artwork {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0;
+    }
+
+    .card-artwork svg {
+      width: 84%;
+      height: 84%;
+      max-height: 145px;
+    }
+
+    .card-name-plate {
+      width: 100%;
+      text-align: center;
+      border-top: 1px solid rgba(176, 137, 76, 0.45);
+      padding-top: 6px;
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 1.02rem;
+      color: var(--forest-dark);
+    }
+
+    /* 牌義解析手札框 */
+    .reading-box {
+      width: 100%;
+      margin-top: 14px;
+      background: rgba(255, 252, 246, 0.85);
+      border: 1px solid rgba(110, 88, 70, 0.22);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      min-height: 132px;
+    }
+
+    .reading-placeholder {
+      height: 100%;
+      min-height: 106px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+
+    .keywords-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .keyword-tag {
+      font-size: 0.76rem;
+      color: var(--forest-green);
+      background: rgba(36, 71, 56, 0.1);
+      border: 1px solid rgba(36, 71, 56, 0.22);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .meaning-text {
+      margin: 0 0 8px;
+      font-size: 0.9rem;
+      color: var(--ink-main);
+    }
+
+    .advice-text {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      border-top: 1px dashed rgba(110, 88, 70, 0.25);
+      padding-top: 7px;
+    }
+
+    .advice-text strong {
+      color: var(--forest-green);
+    }
+
+    footer.journal-footer {
+      position: relative;
+      z-index: 1;
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(110, 88, 70, 0.22);
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    /* 平板與手機響應式調整 */
+    @media (max-width: 820px) {
+      .cards-grid {
+        grid-template-columns: 1fr;
+        max-width: 420px;
+        margin: 0 auto;
+      }
+
+      .tarot-stage {
+        max-width: 190px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      body {
+        padding: 12px 10px 32px;
+      }
+
+      .journal-sheet {
+        padding: 20px 14px 26px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="journal-sheet">
+    <!-- 1. 島嶼手札標題區 -->
+    <header class="journal-header">
+      <div class="island-badge">✦ ANCIENT ISLAND ORACLE ✦</div>
+      <h1 class="journal-title">塔羅占卜島</h1>
+      <p class="journal-subtitle">在海風與羊皮紙的靜謐角落，翻開屬於你的牌陣指引（每次重新開啟皆為全新占卜）</p>
+    </header>
+
+    <!-- 2. 牌陣與抽牌操作區 -->
+    <section class="controls-section" aria-label="牌陣與抽牌控制">
+      <div class="spread-selector" role="tablist" aria-label="選擇占卜牌陣">
+        <button type="button" class="spread-btn active" data-spread="time" role="tab" aria-selected="true">
+          時間之流（過去・現在・未來）
+        </button>
+        <button type="button" class="spread-btn" data-spread="choice" role="tab" aria-selected="false">
+          抉擇之路（現況・選項 A・選項 B）
+        </button>
+      </div>
+
+      <p id="spreadDesc" class="spread-desc"></p>
+
+      <div class="action-row">
+        <button type="button" id="drawBtn" class="btn-primary">
+          <span>✦ 洗牌並抽牌</span>
+        </button>
+        <button type="button" id="revealAllBtn" class="btn-secondary" disabled>
+          <span>一鍵翻開全部</span>
+        </button>
+        <button type="button" id="resetBtn" class="btn-secondary">
+          <span>重新占卜</span>
+        </button>
+      </div>
+
+      <div id="statusNote" class="status-note" aria-live="polite">
+        請先按下「洗牌並抽牌」，再逐張點擊牌卡翻開解讀。
+      </div>
+    </section>
+
+    <!-- 3. 牌陣展示與解析手札區 -->
+    <main class="reading-area">
+      <div id="cardsGrid" class="cards-grid"></div>
+    </main>
+
+    <footer class="journal-footer">
+      塔羅占卜島 V1 手札版・內心探索與靈感參考工具，所有占卜皆在瀏覽器本機即時生成。
+    </footer>
+  </div>
+
+  <script>
+    /* =========================
+       牌陣設定與大阿爾克那牌庫
+       ========================= */
+    const SPREADS = {
+      time: {
+        name: "時間之流",
+        description: "透過「過去・現在・未來」三張牌，看見事情的來龍去脈、當下核心能量與可能走向。",
+        positions: [
+          {
+            title: "第一牌・過去",
+            hint: "影響現況的背景與起點"
+          },
+          {
+            title: "第二牌・現在",
+            hint: "你目前所處的狀態與焦點"
+          },
+          {
+            title: "第三牌・未來",
+            hint: "順著目前步伐延伸的發展"
+          }
+        ]
+      },
+      choice: {
+        name: "抉擇之路",
+        description: "面對兩難或選擇時，釐清「現況立足點」，並分別照見「選項 A」與「選項 B」的氛圍。",
+        positions: [
+          {
+            title: "第一牌・現況",
+            hint: "你此刻最需要看清的真實處境"
+          },
+          {
+            title: "第二牌・選項 A",
+            hint: "走上這條路可能帶來的體驗與課題"
+          },
+          {
+            title: "第三牌・選項 B",
+            hint: "走上另一條路可能帶來的體驗與課題"
+          }
+        ]
+      }
+    };
+
+    const TAROT_DECK = [
+      {
+        id: "fool",
+        numeral: "0",
+        name: "愚者",
+        symbol: "sun-cliff",
+        keywords: ["新起點", "好奇心", "輕裝出發"],
+        general: "象徵放下過度包袱、以開放的好奇心踏出第一步。雖然前路尚有未知，但正是探索與嘗試的好時機。",
+        positionAdvice: {
+          "第一牌・過去": "曾有過一段不按牌理出牌、勇敢跳進新環境的經歷，替現在埋下伏筆。",
+          "第二牌・現在": "你正站在新的起跑線上，別被還沒發生的煩惱嚇退，先輕盈地走一步。",
+          "第三牌・未來": "迎來充滿驚喜與新體驗的階段，保持彈性與開放心態會收穫最多。"
+        }
+      },
+      {
+        id: "magician",
+        numeral: "I",
+        name: "魔術師",
+        symbol: "infinity-wand",
+        keywords: ["行動力", "整合資源", "化想法為現實"],
+        general: "代表你手邊其實已經具備所需的工具與能力，關鍵在於把注意力集中並實際動手去做。",
+        positionAdvice: {
+          "第一牌・過去": "過去曾靠著主動溝通或靈活應變，成功把點子推進了一段距離。",
+          "第二牌・現在": "現在正是整合手上資源、主動出擊的時候，別只停留在腦中規劃。",
+          "第三牌・未來": "只要方向明確並付諸行動，事情有機會朝你期待的方向成形。"
+        }
+      },
+      {
+        id: "high-priestess",
+        numeral: "II",
+        name: "女祭司",
+        symbol: "crescent-pillars",
+        keywords: ["直覺", "靜心傾聽", "沉澱觀察"],
+        general: "提醒你先慢下腳步，聽聽內在安靜的聲音。有些答案不在外面的喧囂裡，而在沉澱之後。",
+        positionAdvice: {
+          "第一牌・過去": "過去可能經歷了一段低調觀察、默默累積或需要耐心的時期。",
+          "第二牌・現在": "現在適合先看清楚、不急著表態或下定論，讓直覺幫你辨別真偽。",
+          "第三牌・未來": "隨著時間推移，隱藏的線索會逐漸浮現，靜心能讓你做出更穩當的判斷。"
+        }
+      },
+      {
+        id: "empress",
+        numeral: "III",
+        name: "皇后",
+        symbol: "venus-wheat",
+        keywords: ["滋養", "豐盛", "溫柔創造"],
+        general: "象徵自然生長、照顧自己與身邊的人事物。給予空間與耐心，美好的事物會慢慢長出來。",
+        positionAdvice: {
+          "第一牌・過去": "過去曾用心耕耘某段關係或創作，留下了溫暖而實在的基礎。",
+          "第二牌・現在": "記得先好好吃飯、休息與照顧自己，狀態舒服了，創造力自然會回來。",
+          "第三牌・未來": "容易迎來溫和滋養、收穫成果或感到被接住的階段。"
+        }
+      },
+      {
+        id: "hermit",
+        numeral: "IX",
+        name: "隱者",
+        symbol: "lantern-star",
+        keywords: ["獨處", "內省", "提燈前行"],
+        general: "代表暫時抽離外界雜音，點亮手中的小燈，專注釐清自己真正重視的價值與方向。",
+        positionAdvice: {
+          "第一牌・過去": "過去一段時間你可能花了不少心力獨自摸索，累積了寶貴的自我理解。",
+          "第二牌・現在": "現在很適合給自己一點安靜的獨處空間，不需要急著跟別人比較腳步。",
+          "第三牌・未來": "你會找到更貼近內心的步調，雖然光亮不大，但足以看清下一步該往哪走。"
+        }
+      },
+      {
+        id: "wheel",
+        numeral: "X",
+        name: "命運之輪",
+        symbol: "wheel-compass",
+        keywords: ["轉折", "契機", "順勢而為"],
+        general: "象徵週期與轉變正在啟動。有些事情會出現新的變化，順著節奏調整心態比硬撐更有力。",
+        positionAdvice: {
+          "第一牌・過去": "過去曾遇到關鍵的轉折或時機變化，讓局勢走到了今天的樣子。",
+          "第二牌・現在": "局勢正在醞釀變化，保持警覺與彈性，留意突如其來的小契機。",
+          "第三牌・未來": "將迎來新的循環與轉機，學會隨順變化，會比執著舊劇本更輕鬆。"
+        }
+      },
+      {
+        id: "star",
+        numeral: "XVII",
+        name: "星星",
+        symbol: "eight-star",
+        keywords: ["希望", "療癒", "清晰指引"],
+        general: "在紛擾之後重現的柔和星光，帶來平靜、信心與對未來的溫柔盼望，適合重新校準心願。",
+        positionAdvice: {
+          "第一牌・過去": "過去即使曾感到疲憊或迷惘，仍有一股微弱卻真實的希望支撐著你走到這裡。",
+          "第二牌・現在": "心境正在慢慢被撫平與療癒，不妨重新想起你真正想往哪裡去。",
+          "第三牌・未來": "前景充滿希望與靈感，只要保持真誠與耐心，方向會變得越來越清楚。"
+        }
+      },
+      {
+        id: "sun",
+        numeral: "XIX",
+        name: "太陽",
+        symbol: "radiant-sun",
+        keywords: ["明朗", "喜悅", "坦率自信"],
+        general: "象徵溫暖、開朗與事情明朗化。陰霾散去後，能量變得直接而有活力，適合敞開心胸。",
+        positionAdvice: {
+          "第一牌・過去": "過去曾有過單純快樂、充滿活力或事情順利展開的美好經驗。",
+          "第二牌・現在": "現在的能量相當明朗，坦率表達你的想法與感受，會更容易獲得回應。",
+          "第三牌・未來": "有機會迎來清晰、順暢且令人感到舒心的成果，放心享受這份光芒。"
+        }
+      }
+    ];
+
+    /* =========================
+       內嵌復古 SVG 圖示產生器
+       ========================= */
+    function createCardSvg(symbolKey) {
+      const stroke = "#244738";
+      const gold = "#b0894c";
+      const maps = {
+        "sun-cliff": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <circle cx="82" cy="34" r="14" stroke="${gold}" stroke-width="2.5"/>
+            <path d="M82 14V19M82 49V54M62 34H67M97 34H102M68 20L72 24M92 44L96 48M96 20L92 24M72 44L68 48" stroke="${gold}" stroke-width="2" stroke-linecap="round"/>
+            <path d="M16 98C30 82 44 74 58 76L76 98H16Z" stroke="${stroke}" stroke-width="2.5" fill="rgba(36,71,56,0.1)"/>
+            <path d="M54 76V52L68 57L54 62" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          </svg>
+        `,
+        "infinity-wand": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <path d="M36 34C36 27 46 27 54 34C62 41 72 41 80 34C86 28 84 22 76 22C66 22 58 44 44 44C36 44 36 39 36 34Z" stroke="${gold}" stroke-width="2.3"/>
+            <line x1="60" y1="50" x2="60" y2="100" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="60" cy="48" r="5" fill="${gold}"/>
+          </svg>
+        `,
+        "crescent-pillars": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <rect x="24" y="34" width="14" height="64" rx="2" stroke="${stroke}" stroke-width="2.2"/>
+            <rect x="82" y="34" width="14" height="64" rx="2" stroke="${stroke}" stroke-width="2.2"/>
+            <path d="M68 42A16 16 0 1 0 68 74A13 13 0 1 1 68 42Z" stroke="${gold}" stroke-width="2.2" fill="rgba(176,137,76,0.16)"/>
+          </svg>
+        `,
+        "venus-wheat": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <circle cx="60" cy="48" r="20" stroke="${gold}" stroke-width="2.5"/>
+            <line x1="60" y1="68" x2="60" y2="100" stroke="${stroke}" stroke-width="2.5"/>
+            <line x1="45" y1="84" x2="75" y2="84" stroke="${stroke}" stroke-width="2.5"/>
+          </svg>
+        `,
+        "lantern-star": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <path d="M60 22V34" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M44 42L60 34L76 42V76H44V42Z" stroke="${stroke}" stroke-width="2.3" stroke-linejoin="round"/>
+            <circle cx="60" cy="58" r="7" fill="${gold}" fill-opacity="0.75"/>
+            <path d="M60 44V48M60 68V72M48 58H52M68 58H72" stroke="${gold}" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        `,
+        "wheel-compass": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <circle cx="60" cy="60" r="32" stroke="${stroke}" stroke-width="2.4"/>
+            <circle cx="60" cy="60" r="10" stroke="${gold}" stroke-width="2.2"/>
+            <path d="M60 28V92M28 60H92M37 37L83 83M83 37L37 83" stroke="${gold}" stroke-width="1.8"/>
+          </svg>
+        `,
+        "eight-star": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <path d="M60 20L66 52L98 60L66 68L60 100L54 68L22 60L54 52L60 20Z" stroke="${gold}" stroke-width="2.2" fill="rgba(176,137,76,0.15)"/>
+            <circle cx="60" cy="60" r="5" fill="${stroke}"/>
+          </svg>
+        `,
+        "radiant-sun": `
+          <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <circle cx="60" cy="60" r="20" stroke="${gold}" stroke-width="2.5" fill="rgba(176,137,76,0.18)"/>
+            <path d="M60 16V30M60 90V104M16 60H30M90 60H104M29 29L39 39M81 81L91 91M91 29L81 39M39 81L29 91" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        `
+      };
+      return maps[symbolKey] || maps["eight-star"];
+    }
+
+    function createCardBackEmblem() {
+      return `
+        <svg viewBox="0 0 90 90" width="68" height="68" fill="none" aria-hidden="true">
+          <circle cx="45" cy="45" r="32" stroke="#e2c48d" stroke-width="1.6" stroke-dasharray="3 3"/>
+          <polygon points="45,16 52,38 74,45 52,52 45,74 38,52 16,45 38,38" stroke="#e8cf9e" stroke-width="1.8" fill="rgba(232,207,158,0.12)"/>
+          <circle cx="45" cy="45" r="5" fill="#e8cf9e"/>
+        </svg>
+      `;
+    }
+
+    /* =========================
+       應用程式狀態與互動邏輯
+       ========================= */
+    const state = {
+      currentSpreadKey: "time",
+      drawnCards: [],       // 每次抽牌存入 3 張不重複的牌
+      flippedFlags: [],     // 紀錄每張牌是否已翻開
+      isAnimating: false    // 動畫鎖定旗標，避免連點錯亂
+    };
+
+    const spreadBtns = document.querySelectorAll(".spread-btn");
+    const spreadDescEl = document.getElementById("spreadDesc");
+    const drawBtn = document.getElementById("drawBtn");
+    const revealAllBtn = document.getElementById("revealAllBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const statusNoteEl = document.getElementById("statusNote");
+    const cardsGridEl = document.getElementById("cardsGrid");
+
+    // 洗牌函式（Fisher-Yates 洗牌演算法）
+    function shuffleDeck(deck) {
+      const copy = [...deck];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // 渲染牌陣骨架與卡片
+    function renderBoard() {
+      const spread = SPREADS[state.currentSpreadKey];
+      spreadDescEl.textContent = spread.description;
+      cardsGridEl.innerHTML = "";
+
+      spread.positions.forEach((pos, index) => {
+        const card = state.drawnCards[index] || null;
+        const isFlipped = Boolean(state.flippedFlags[index]);
+
+        const slotEl = document.createElement("article");
+        slotEl.className = "slot-card";
+
+        const posLabel = document.createElement("div");
+        posLabel.className = "slot-position-label";
+        posLabel.textContent = pos.title;
+
+        const stageEl = document.createElement("div");
+        stageEl.className = "tarot-stage" + (isFlipped ? " is-flipped" : "");
+        stageEl.setAttribute("role", "button");
+        stageEl.setAttribute("tabindex", "0");
+        stageEl.setAttribute(
+          "aria-label",
+          card
+            ? `${pos.title}：${isFlipped ? card.name + "（已翻開）" : "點擊翻開此牌"}`
+            : `${pos.title}：尚未抽牌`
+        );
+
+        const hintText = !card
+          ? "尚未抽牌"
+          : isFlipped
+            ? "已翻開"
+            : "點擊翻開";
+
+        stageEl.innerHTML = `
+          <div class="tarot-inner">
+            <div class="tarot-face tarot-back">
+              <div class="tarot-back-frame">
+                ${createCardBackEmblem()}
+                <span class="tarot-back-hint">${hintText}</span>
+              </div>
+            </div>
+            <div class="tarot-face tarot-front">
+              <span class="card-numeral">${card ? "ARCANA " + card.numeral : "ARCANA"}</span>
+              <div class="card-artwork">
+                ${card ? createCardSvg(card.symbol) : ""}
+              </div>
+              <div class="card-name-plate">${card ? card.name : "—"}</div>
+            </div>
+          </div>
+        `;
+
+        const handleFlip = () => {
+          if (state.isAnimating) return;
+          if (!state.drawnCards.length) {
+            statusNoteEl.textContent = "先按下「洗牌並抽牌」，牌卡就會出現在這裡喔！";
+            return;
+          }
+          if (state.flippedFlags[index]) return;
+
+          state.isAnimating = true;
+          state.flippedFlags[index] = true;
+          renderBoard();
+          updateActionButtons();
+
+          const allOpened = state.flippedFlags.every(Boolean);
+          statusNoteEl.textContent = allOpened
+            ? "三張牌都翻開囉！慢慢閱讀每張牌帶給你的提醒吧。"
+            : `已翻開「${pos.title}」：${card.name}`;
+
+          setTimeout(() => {
+            state.isAnimating = false;
+            updateActionButtons();
+          }, 420);
+        };
+
+        stageEl.addEventListener("click", handleFlip);
+        stageEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleFlip();
+          }
+        });
+
+        // 下方解讀區
+        const readingBox = document.createElement("div");
+        readingBox.className = "reading-box";
+
+        if (!card) {
+          readingBox.innerHTML = `
+            <div class="reading-placeholder">
+              牌位說明：${pos.hint}<br />抽牌後點擊上方牌卡即可解讀
+            </div>
+          `;
+        } else if (!isFlipped) {
+          readingBox.innerHTML = `
+            <div class="reading-placeholder">
+              ✦ 牌卡已就位（${pos.hint}）<br />點擊上方牌卡翻開查看解析
+            </div>
+          `;
+        } else {
+          const posAdviceText =
+            card.positionAdvice[pos.title] || card.general;
+          const tagsHtml = card.keywords
+            .map((kw) => `<span class="keyword-tag"># ${kw}</span>`)
+            .join("");
+
+          readingBox.innerHTML = `
+            <div class="keywords-row">${tagsHtml}</div>
+            <p class="meaning-text">${card.general}</p>
+            <p class="advice-text"><strong>【${pos.title}指引】</strong>${posAdviceText}</p>
+          `;
+        }
+
+        slotEl.appendChild(posLabel);
+        slotEl.appendChild(stageEl);
+        slotEl.appendChild(readingBox);
+        cardsGridEl.appendChild(slotEl);
+      });
+    }
+
+    function updateActionButtons() {
+      const hasCards = state.drawnCards.length > 0;
+      const allFlipped = hasCards && state.flippedFlags.every(Boolean);
+      drawBtn.disabled = state.isAnimating;
+      resetBtn.disabled = state.isAnimating;
+      revealAllBtn.disabled = state.isAnimating || !hasCards || allFlipped;
+    }
+
+    // 洗牌並抽 3 張不重複的牌
+    function handleDrawCards() {
+      if (state.isAnimating) return;
+      state.isAnimating = true;
+      updateActionButtons();
+
+      const shuffled = shuffleDeck(TAROT_DECK);
+      state.drawnCards = shuffled.slice(0, 3);
+      state.flippedFlags = [false, false, false];
+
+      statusNoteEl.textContent = "正在洗牌並抽出三張牌……請依直覺點擊牌卡翻開。";
+      renderBoard();
+
+      setTimeout(() => {
+        state.isAnimating = false;
+        updateActionButtons();
+      }, 300);
+    }
+
+    // 一鍵翻開全部
+    function handleRevealAll() {
+      if (state.isAnimating || !state.drawnCards.length) return;
+      state.isAnimating = true;
+      state.flippedFlags = [true, true, true];
+      renderBoard();
+      statusNoteEl.textContent = "已為你翻開全部三張牌，歡迎細細品味這組牌陣的訊息。";
+
+      setTimeout(() => {
+        state.isAnimating = false;
+        updateActionButtons();
+      }, 500);
+    }
+
+    // 重新占卜（清空目前抽牌，保留目前選擇的牌陣）
+    function handleReset() {
+      if (state.isAnimating) return;
+      state.drawnCards = [];
+      state.flippedFlags = [];
+      renderBoard();
+      updateActionButtons();
+      statusNoteEl.textContent = "已重設牌桌，準備好時就按下「洗牌並抽牌」吧！";
+    }
+
+    // 切換牌陣
+    spreadBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (state.isAnimating) return;
+        const targetKey = btn.dataset.spread;
+        if (!SPREADS[targetKey]) return;
+
+        state.currentSpreadKey = targetKey;
+        state.drawnCards = [];
+        state.flippedFlags = [];
+
+        spreadBtns.forEach((b) => {
+          const isActive = b.dataset.spread === targetKey;
+          b.classList.toggle("active", isActive);
+          b.setAttribute("aria-selected", String(isActive));
+        });
+
+        renderBoard();
+        updateActionButtons();
+        statusNoteEl.textContent = `已切換至「${SPREADS[targetKey].name}」牌陣，按「洗牌並抽牌」開始占卜。`;
+      });
+    });
+
+    drawBtn.addEventListener("click", handleDrawCards);
+    revealAllBtn.addEventListener("click", handleRevealAll);
+    resetBtn.addEventListener("click", handleReset);
+
+    // 初始畫面渲染
+    renderBoard();
+    updateActionButtons();
+  </script>
+</body>
+</html>

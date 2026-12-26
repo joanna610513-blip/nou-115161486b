@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 馬卡龍海島書籤編輯器 v2.6.3</title>
+  <style>
+    :root {
+      --bg-ui: rgba(255, 250, 246, 0.92);
+      --bg-card: #ffffff;
+      --border-soft: #e7ddd6;
+      --text-main: #3d3432;
+      --text-muted: #7c6f6a;
+      --accent-mint: #7ec8b8;
+      --accent-peach: #f5a99b;
+      --accent-lav: #b8a9e8;
+      --accent-warn: #f7d488;
+      --shadow: 0 10px 30px rgba(61, 52, 50, 0.12);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+      color: var(--text-main);
+      background: linear-gradient(180deg, #dff4ff 0%, #fff1f5 55%, #fff8e7 100%);
+    }
+
+    #canvas-wrap {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      cursor: grab; touch-action: none;
+    }
+    #canvas-wrap:active { cursor: grabbing; }
+
+    .topbar {
+      position: fixed; top: 14px; left: 14px; right: 14px; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; pointer-events: none;
+    }
+    .topbar-group {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      background: var(--bg-ui); backdrop-filter: blur(12px);
+      border: 1px solid var(--border-soft); border-radius: 999px;
+      padding: 6px 12px; box-shadow: var(--shadow); pointer-events: auto;
+    }
+    .brand-title { font-weight: 700; font-size: 14px; padding: 0 6px; }
+
+    button, .file-label {
+      border: 1px solid var(--border-soft); background: var(--bg-card); color: var(--text-main);
+      border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: transform 0.14s ease, background 0.14s ease;
+      display: inline-flex; align-items: center; gap: 5px; text-decoration: none;
+      min-height: 36px;
+    }
+    button:hover, .file-label:hover { transform: translateY(-1px); background: #fff9f5; }
+    button.active { background: var(--accent-mint); color: #163b34; border-color: transparent; }
+    button.primary { background: var(--accent-peach); color: #4a231c; border-color: transparent; }
+    button.danger { background: #ffe3e0; color: #8b261d; border-color: #f6b8b2; }
+    .audio-vol { width: 72px; accent-color: var(--accent-mint); cursor: pointer; }
+
+    #hover-tooltip {
+      position: fixed; z-index: 30; pointer-events: none;
+      background: rgba(255, 255, 255, 0.96); border: 1px solid var(--border-soft);
+      border-radius: 12px; padding: 8px 12px; font-size: 12px; box-shadow: var(--shadow);
+      display: none; max-width: 280px;
+    }
+    #hover-tooltip .tt-title { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+    #hover-tooltip .tt-url { color: var(--text-muted); word-break: break-all; }
+
+    #editor-panel {
+      position: fixed; top: 74px; right: 14px; bottom: 14px; width: 340px;
+      max-width: calc(100vw - 28px); z-index: 25; background: var(--bg-ui);
+      backdrop-filter: blur(14px); border: 1px solid var(--border-soft);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      display: none; flex-direction: column; overflow: hidden;
+    }
+    #editor-panel.open { display: flex; }
+    .panel-header {
+      padding: 14px 16px; border-bottom: 1px solid var(--border-soft);
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 700; font-size: 14px;
+    }
+    .panel-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .island-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .island-chip {
+      padding: 5px 10px; font-size: 12px; border-radius: 999px; min-height: 30px;
+      border: 1px solid var(--border-soft); background: #fff; cursor: pointer;
+    }
+    .island-chip.selected { background: var(--accent-lav); color: #241b44; border-color: transparent; font-weight: 700; }
+
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .field input[type="text"], .field input[type="url"], .field select {
+      width: 100%; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid var(--border-soft); background: #fff; color: var(--text-main); font-size: 13px;
+    }
+    .field-hint { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+    .field input[type="color"] { width: 100%; height: 34px; border: 1px solid var(--border-soft); border-radius: 10px; background: #fff; cursor: pointer; }
+    .field input[type="range"] { width: 100%; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .check-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; }
+    .check-row label {
+      display: flex; align-items: center; gap: 6px; background: #fff;
+      padding: 7px 9px; border-radius: 10px; border: 1px solid var(--border-soft); cursor: pointer;
+    }
+
+    .helper-note {
+      position: fixed; left: 14px; bottom: 14px; z-index: 15;
+      background: var(--bg-ui); backdrop-filter: blur(10px); border: 1px solid var(--border-soft);
+      border-radius: 12px; padding: 8px 12px; font-size: 12px; color: var(--text-muted); box-shadow: var(--shadow);
+    }
+
+    #collision-toast {
+      position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 40;
+      background: #fff7df; color: #6b4b00; border: 1px solid var(--accent-warn);
+      border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600;
+      box-shadow: var(--shadow); display: none;
+    }
+
+    @media (max-width: 640px) {
+      .topbar { top: 10px; left: 10px; right: 10px; }
+      .topbar-group { border-radius: 18px; width: 100%; justify-content: flex-start; }
+      .helper-note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="collision-toast">⚠️ 島嶼距離過近，已自動保持安全間距</div>
+
+  <header class="topbar">
+    <div class="topbar-group">
+      <span class="brand-title">🏝️ 馬卡龍海島書籤 v2.6.3</span>
+      <button id="btn-mode-visitor" type="button" class="active">訪客瀏覽模式</button>
+      <button id="btn-mode-editor" type="button">管理者編輯模式</button>
+      <button id="btn-music-toggle" type="button" title="切換背景音樂與海浪聲">🎵 音樂：關</button>
+      <input id="music-volume" class="audio-vol" type="range" min="0" max="1" step="0.05" value="0.35" title="調整音量" />
+    </div>
+
+    <div class="topbar-group" id="editor-toolbar" style="display:none;">
+      <button id="btn-add-island" type="button" class="primary">＋ 新增島嶼</button>
+      <button id="btn-layout-even" type="button">平均分布島嶼</button>
+      <button id="btn-snap-grid" type="button">對齊網格：開</button>
+      <button id="btn-export-html" type="button">匯出完整網頁</button>
+      <button id="btn-export-json" type="button">匯出 JSON</button>
+      <label class="file-label" for="import-json-input">匯入 JSON</label>
+      <input id="import-json-input" type="file" accept=".json,application/json" style="display:none;" />
+      <button id="btn-reset-default" type="button">重設預設</button>
+    </div>
+  </header>
+
+  <div id="hover-tooltip">
+    <div class="tt-title" id="tt-title"></div>
+    <div class="tt-url" id="tt-url"></div>
+  </div>
+
+  <aside id="editor-panel">
+    <div class="panel-header">
+      <span>島嶼編輯器</span>
+      <button id="btn-delete-island" type="button" class="danger" style="padding:4px 10px;font-size:12px;">刪除島嶼</button>
+    </div>
+    <div class="panel-body">
+      <div class="field"><label>選擇島嶼</label><div class="island-chips" id="island-chips"></div></div>
+      <div class="field"><label for="inp-name">島嶼名稱</label><input id="inp-name" type="text" maxlength="40" /></div>
+      <div class="field">
+        <label for="inp-url">遊戲路徑／網址（開新分頁）</label>
+        <input id="inp-url" type="text" placeholder="./games/game-1/" />
+        <div class="field-hint">支援同網域相對路徑（如 <code>./games/game-1/</code>）或完整 <code>https://</code> 網址。</div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="inp-x">位置 X：<span id="val-x">0</span></label><input id="inp-x" type="range" min="-36" max="36" step="0.5" /></div>
+        <div class="field"><label for="inp-z">位置 Z：<span id="val-z">0</span></label><input id="inp-z" type="range" min="-36" max="36" step="0.5" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="inp-radius">島嶼大小：<span id="val-radius">7.2</span></label><input id="inp-radius" type="range" min="4.5" max="12" step="0.2" /></div>
+        <div class="field"><label for="inp-rot">建築方向：<span id="val-rot">0°</span></label><input id="inp-rot" type="range" min="0" max="360" step="5" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="inp-building">建築形狀</label>
+          <select id="inp-building">
+            <option value="cottage">馬卡龍小屋</option>
+            <option value="tower">童話尖塔</option>
+            <option value="lighthouse">海角燈塔</option>
+            <option value="pavilion">圓頂涼亭</option>
+          </select>
+        </div>
+        <div class="field"><label for="inp-color">建築主色</label><input id="inp-color" type="color" /></div>
+      </div>
+      <div class="field">
+        <label>自然景觀與可愛動物點綴</label>
+        <div class="check-row">
+          <label><input type="checkbox" id="chk-trees" /> 馬卡龍樹木</label>
+          <label><input type="checkbox" id="chk-rocks" /> 圓潤礁石</label>
+          <label><input type="checkbox" id="chk-cat" /> 小貓</label>
+          <label><input type="checkbox" id="chk-bird" /> 小鳥</label>
+          <label><input type="checkbox" id="chk-maltese" /> 奔跑瑪爾濟斯</label>
+          <label><input type="checkbox" id="chk-poodle" /> 奔跑紅貴賓</label>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="helper-note" id="helper-note">拖曳旋轉視角・滾輪縮放・點擊島嶼開啟遊戲或連結</div>
+
+  <script>
+    const collisionToast = document.getElementById("collision-toast");
+    let toastTimer = null;
+    function showCollisionToast() {
+      collisionToast.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { collisionToast.style.display = "none"; }, 1600);
+    }
+
+    function clamp(val, min, max) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return min;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function sanitizeGameUrl(raw) {
+      const str = String(raw || "").trim();
+      if (!str) return "./games/game-1/";
+      if (/^(https?:\/\/|\/|\.\/|\.\.\/)/i.test(str)) return str;
+      if (/^[a-zA-Z0-9._-]+(\/[a-zA-Z0-9._-]+)*\/?$/.test(str)) return "./" + str;
+      return "./games/game-1/";
+    }
+
+    const VALID_BUILDINGS = new Set(["cottage", "tower", "lighthouse", "pavilion"]);
+    function normalizeIsland(raw, idx) {
+      const palette = ["#f5a99b", "#b8a9e8", "#7ec8b8", "#f7d488"];
+      const color = /^#[0-9a-fA-F]{6}$/.test(raw?.buildingColor || "") ? raw.buildingColor : palette[idx % palette.length];
+      const decor = raw?.decor || {};
+      return {
+        id: String(raw?.id || `isl-${Date.now()}-${idx}`),
+        name: String(raw?.name || `遊戲島 ${idx + 1}`).slice(0, 40),
+        url: sanitizeGameUrl(raw?.url),
+        x: Number(clamp(raw?.x ?? 0, -36, 36).toFixed(1)),
+        z: Number(clamp(raw?.z ?? 0, -36, 36).toFixed(1)),
+        radius: Number(clamp(raw?.radius ?? 7.2, 4.5, 12).toFixed(1)),
+        building: VALID_BUILDINGS.has(raw?.building) ? raw.building : "cottage",
+        buildingColor: color,
+        rotation: Math.round(clamp(raw?.rotation ?? 0, 0, 360)),
+        decor: {
+          trees: decor.trees !== false,
+          rocks: decor.rocks !== false,
+          cat: !!decor.cat,
+          bird: !!decor.bird,
+          maltese: !!decor.maltese,
+          poodle: !!decor.poodle
+        }
+      };
+    }
+
+    const islandAudio = (() => {
+      let ctx = null, masterGain = null, timer = null, step = 0, enabled = false;
+      const chords = [
+        [261.63, 329.63, 392.00, 493.88],
+        [220.00, 261.63, 329.63, 392.00],
+        [349.23, 440.00, 523.25, 659.25],
+        [392.00, 493.88, 587.33, 659.25]
+      ];
+      function initContext() {
+        if (ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        ctx = new AudioCtx();
+        masterGain = ctx.createGain();
+        masterGain.gain.value = clamp(document.getElementById("music-volume").value, 0, 1);
+        masterGain.connect(ctx.destination);
+        const bufferSize = ctx.sampleRate * 3;
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer; noise.loop = true;
+        const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 380;
+        const waveGain = ctx.createGain(); waveGain.gain.value = 0.06;
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.14;
+        const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.04;
+        lfo.connect(lfoGain); lfoGain.connect(waveGain.gain);
+        noise.connect(filter); filter.connect(waveGain); waveGain.connect(masterGain);
+        noise.start(); lfo.start();
+      }
+      function playNote(freq, duration, volume) {
+        if (!ctx || !enabled) return;
+        const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain); gain.connect(masterGain); osc.start(now); osc.stop(now + duration + 0.05);
+      }
+      function tick() {
+        if (!enabled) return;
+        const chord = chords[Math.floor(step / 4) % chords.length];
+        playNote(chord[step % chord.length] * (step % 8 === 0 ? 0.5 : 1), 1.35, 0.12);
+        if (step % 4 === 0) playNote(chord[2] * 2, 1.8, 0.05);
+        step++;
+      }
+      function start() {
+        initContext();
+        if (!ctx) return;
+        if (ctx.state === "suspended") ctx.resume();
+        enabled = true; clearInterval(timer); tick(); timer = setInterval(tick, 520);
+      }
+      function stop() { enabled = false; clearInterval(timer); timer = null; }
+      function setVolume(vol) { if (masterGain && ctx) masterGain.gain.setTargetAtTime(clamp(vol, 0, 1), ctx.currentTime, 0.05); }
+      function playChime() { if (!ctx || !enabled) return; playNote(523.25, 0.35, 0.08); setTimeout(() => playNote(659.25, 0.45, 0.07), 90); }
+      return { start, stop, setVolume, playChime, isEnabled: () => enabled };
+    })();
+
+    const INITIAL_STATE = {
+      islands: [
+        { id: "isl-1", name: "遊戲島 1", url: "./games/game-1/", x: -15, z: -9, radius: 7.2, building: "cottage", buildingColor: "#f5a99b", rotation: 20, decor: { trees: true, rocks: true, cat: true, bird: true, maltese: true, poodle: false } },
+        { id: "isl-2", name: "遊戲島 2", url: "./games/game-2/", x: 15, z: -9, radius: 7.4, building: "tower", buildingColor: "#b8a9e8", rotation: 310, decor: { trees: true, rocks: true, cat: true, bird: true, maltese: false, poodle: true } },
+        { id: "isl-3", name: "遊戲島 3", url: "./games/game-3/", x: -14, z: 12, radius: 7.3, building: "pavilion", buildingColor: "#63b7a6", rotation: 75, decor: { trees: true, rocks: true, cat: true, bird: false, maltese: true, poodle: false } },
+        { id: "isl-4", name: "遊戲島 4", url: "./games/game-4/", x: 14, z: 12, radius: 7.5, building: "lighthouse", buildingColor: "#f7d488", rotation: 165, decor: { trees: true, rocks: true, cat: false, bird: true, maltese: false, poodle: true } }
+      ]
+    };
+
+    const STORAGE_KEY = "macaron_island_editor_state_v2_6_3";
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const p = JSON.parse(saved);
+          if (p && Array.isArray(p.islands) && p.islands.length > 0) {
+            return { islands: p.islands.map(normalizeIsland) };
+          }
+        }
+      } catch (e) {}
+      return { islands: INITIAL_STATE.islands.map(normalizeIsland) };
+    }
+
+    let state = loadState(), mode = "visitor", selectedId = state.islands[0]?.id || null, snapToGrid = true;
+    const GRID_STEP = 2, MIN_GAP = 3.2, cam = { yaw: 0.22, pitch: 0.60, distance: 52, targetX: 0, targetZ: 0 };
+    const drag = { active: false, mode: "camera", islandId: null, moved: false, lastX: 0, lastY: 0 };
+
+    const clouds = [
+      { x: -24, y: 20.5, z: -28, scale: 1.35, speed: 0.26, phase: 0.2, tint: "#fffaf7" },
+      { x: -6,  y: 23.0, z: -32, scale: 1.15, speed: 0.20, phase: 1.7, tint: "#fff5f8" },
+      { x: 12,  y: 21.5, z: -29, scale: 1.40, speed: 0.24, phase: 3.1, tint: "#fff9ec" },
+      { x: 28,  y: 19.5, z: -24, scale: 1.18, speed: 0.28, phase: 4.1, tint: "#f5fbff" },
+      { x: -32, y: 18.8, z: -18, scale: 1.05, speed: 0.30, phase: 4.8, tint: "#fff7fa" }
+    ];
+
+    const wrap = document.getElementById("canvas-wrap"), canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+    wrap.appendChild(canvas);
+    function resize() {
+      const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.width = w + "px"; canvas.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize); resize();
+    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+    function snapValue(v) { return snapToGrid ? Math.round(v / GRID_STEP) * GRID_STEP : Number(clamp(v, -36, 36).toFixed(1)); }
+
+    function resolveIslandCollisions(movingIsland) {
+      let collided = false;
+      for (const other of state.islands) {
+        if (other.id === movingIsland.id) continue;
+        const dx = movingIsland.x - other.x, dz = movingIsland.z - other.z, minDist = movingIsland.radius + other.radius + MIN_GAP, dist = Math.hypot(dx, dz);
+        if (dist < minDist) {
+          collided = true;
+          const angle = dist > 0.001 ? Math.atan2(dz, dx) : 0;
+          movingIsland.x = Number(clamp(other.x + Math.cos(angle) * minDist, -36, 36).toFixed(1));
+          movingIsland.z = Number(clamp(other.z + Math.sin(angle) * minDist, -36, 36).toFixed(1));
+        }
+      }
+      if (collided) showCollisionToast();
+      return collided;
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      if (typeof ctx.roundRect === "function") { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function distributeIslandsEvenly() {
+      const count = state.islands.length; if (count === 0) return;
+      if (count === 1) { state.islands[0].x = 0; state.islands[0].z = 0; return; }
+      if (count === 4) {
+        const coords = [[-15, -9], [15, -9], [-14, 12], [14, 12]];
+        state.islands.forEach((isl, idx) => { isl.x = snapValue(coords[idx][0]); isl.z = snapValue(coords[idx][1]); });
+        return;
+      }
+      const ringRadius = Math.min(22, Math.max(14, count * 4.2));
+      state.islands.forEach((isl, idx) => {
+        const angle = (idx / count) * Math.PI * 2 - Math.PI / 2;
+        isl.x = snapValue(Math.cos(angle) * ringRadius); isl.z = snapValue(Math.sin(angle) * ringRadius * 0.85);
+      });
+    }
+
+    function project(x, y, z) {
+      const w = window.innerWidth, h = window.innerHeight, cosY = Math.cos(cam.yaw), sinY = Math.sin(cam.yaw), cosP = Math.cos(cam.pitch), sinP = Math.sin(cam.pitch);
+      const dx = x - cam.targetX, dz = z - cam.targetZ, rx = dx * cosY - dz * sinY, rz = dx * sinY + dz * cosY, ry = y * cosP - rz * sinP, rz2 = Math.max(4, y * sinP + rz * cosP + cam.distance);
+      const scale = (Math.min(w, h) * 1.02) / rz2;
+      return { sx: w * 0.5 + rx * scale, sy: h * 0.56 - ry * scale, scale, depth: rz2 };
+    }
+    function shadeHex(hex, percent) {
+      const clean = String(hex || "#f5a99b").replace("#", "");
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#f5a99b";
+      const num = parseInt(clean, 16);
+      return `rgb(${Math.min(255, Math.max(0, (num >> 16) + percent))},${Math.min(255, Math.max(0, ((num >> 8) & 0xff) + percent))},${Math.min(255, Math.max(0, (num & 0xff) + percent))})`;
+    }
+
+    function drawSunAndLightRays(w, h, time) {
+      const sunX = w * 0.84, sunY = h * 0.11, pulse = 1 + Math.sin(time * 0.8) * 0.04;
+      ctx.save();
+      const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, Math.max(w, h) * 0.42 * pulse);
+      halo.addColorStop(0, "rgba(255,250,224,0.78)"); halo.addColorStop(0.28, "rgba(255,234,200,0.30)"); halo.addColorStop(0.65, "rgba(255,214,226,0.10)"); halo.addColorStop(1, "rgba(255,214,226,0)");
+      ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+    function drawAlignmentGrid() {
+      if (mode !== "editor" || !snapToGrid) return;
+      ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.24)"; ctx.lineWidth = 1;
+      for (let g = -36; g <= 36; g += GRID_STEP * 3) {
+        const a = project(g, 0.02, -36), b = project(g, 0.02, 36), c = project(-36, 0.02, g), d = project(36, 0.02, g);
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.moveTo(c.sx, c.sy); ctx.lineTo(d.sx, d.sy); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 彩虹改為橫跨螢幕上方的柔和天際弧線
+    function drawTopRainbow(w, h, time) {
+      const cx = w * 0.5, cy = h * 0.36, baseRadius = Math.max(w * 0.48, 280);
+      const colors = [
+        "rgba(255,179,193,0.34)", "rgba(255,214,165,0.34)", "rgba(253,244,152,0.34)",
+        "rgba(184,242,230,0.34)", "rgba(169,222,249,0.34)", "rgba(212,193,255,0.34)"
+      ];
+      const bandWidth = Math.max(4, Math.min(w, h) * 0.016), shimmer = 0.85 + Math.sin(time * 1.0) * 0.06;
+      ctx.save();
+      colors.forEach((col, i) => {
+        ctx.strokeStyle = col; ctx.globalAlpha = shimmer; ctx.lineWidth = bandWidth;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(10, baseRadius - i * (bandWidth * 0.96)), Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawClouds(time) {
+      const horizonY = window.innerHeight * 0.34;
+      clouds.map((c) => ({ c, proj: project(((c.x + time * c.speed + 44) % 88) - 44, c.y + Math.sin(time * 0.85 + c.phase) * 0.55, c.z) }))
+        .filter(({ proj }) => proj.sy < horizonY)
+        .sort((a, b) => b.proj.depth - a.proj.depth)
+        .forEach(({ c, proj }) => {
+          const s = Math.max(10, proj.scale * c.scale * 2.1);
+          ctx.save(); ctx.globalAlpha = 0.82; ctx.fillStyle = c.tint || "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(proj.sx, proj.sy, s * 1.35, s * 0.50, 0, 0, Math.PI * 2);
+          ctx.arc(proj.sx - s * 0.65, proj.sy - s * 0.14, s * 0.52, 0, Math.PI * 2);
+          ctx.arc(proj.sx + s * 0.08, proj.sy - s * 0.42, s * 0.70, 0, Math.PI * 2);
+          ctx.arc(proj.sx + s * 0.78, proj.sy - s * 0.1, s * 0.46, 0, Math.PI * 2);
+          ctx.fill(); ctx.restore();
+        });
+    }
+
+    function drawBuilding(island, baseProj) {
+      const rot = (island.rotation || 0) * Math.PI / 180, color = island.buildingColor || "#f5a99b";
+      const top = project(island.x, 3.6, island.z), bw = island.radius * baseProj.scale * 0.38, bh = Math.max(18, (baseProj.sy - top.sy) * 1.48);
+      ctx.save(); ctx.translate(baseProj.sx, baseProj.sy);
+      if (island.building === "lighthouse") {
+        ctx.fillStyle = "#fffdf9"; ctx.beginPath(); ctx.moveTo(-bw * 0.55, 0); ctx.lineTo(-bw * 0.32, -bh * 1.45); ctx.lineTo(bw * 0.32, -bh * 1.45); ctx.lineTo(bw * 0.55, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = color; ctx.fillRect(-bw * 0.4, -bh * 0.9, bw * 0.8, bh * 0.25);
+      } else if (island.building === "tower") {
+        ctx.fillStyle = shadeHex(color, 18); ctx.fillRect(-bw * 0.45, -bh * 1.35, bw * 0.9, bh * 1.35);
+        ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-bw * 0.65, -bh * 1.35); ctx.lineTo(0, -bh * 1.9); ctx.lineTo(bw * 0.65, -bh * 1.35); ctx.closePath(); ctx.fill();
+      } else if (island.building === "pavilion") {
+        // 補上涼亭底座、柱子與圓頂，避免遠看像空的
+        ctx.fillStyle = "#f4ece4";
+        ctx.fillRect(-bw * 0.88, -bh * 0.18, bw * 1.76, bh * 0.18);
+        ctx.fillStyle = "#fffaf6";
+        [-bw * 0.62, 0, bw * 0.62].forEach(px => ctx.fillRect(px - bw * 0.08, -bh * 0.82, bw * 0.16, bh * 0.64));
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(0, -bh * 0.82, bw * 0.92, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fff3b0";
+        ctx.beginPath(); ctx.arc(0, -bh * 1.76, bw * 0.14, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = "#fffaf6"; ctx.fillRect(-bw * 0.65, -bh * 0.85, bw * 1.3, bh * 0.85);
+        ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-bw * 0.82, -bh * 0.85); ctx.lineTo(0, -bh * 1.52); ctx.lineTo(bw * 0.82, -bh * 0.85); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fff3b0"; ctx.fillRect(Math.sin(rot) * bw * 0.25 - bw * 0.14, -bh * 0.52, bw * 0.28, bh * 0.26);
+      }
+      const labelY = -bh * 2.1 - 12; ctx.font = "700 12px 'Noto Sans TC', sans-serif"; const textW = ctx.measureText(island.name).width;
+      ctx.fillStyle = "rgba(255,255,255,0.94)"; drawRoundedRect(-textW / 2 - 9, labelY - 12, textW + 18, 22, 10); ctx.fill();
+      ctx.fillStyle = "#3d3432"; ctx.textAlign = "center"; ctx.fillText(island.name, 0, labelY + 3); ctx.restore();
+    }
+
+    function drawDecor(island, time) {
+      const d = island.decor || {}, r = island.radius * 0.68, bob = Math.sin(time * 2.2 + island.x) * 0.25;
+      if (d.trees) [[-0.65, -0.35], [0.68, -0.25]].forEach(([ox, oz], idx) => { const p = project(island.x + ox * r, 0.8 + bob, island.z + oz * r); ctx.fillStyle = "#b58963"; ctx.fillRect(p.sx - 2, p.sy - 6, 4, 8); ctx.fillStyle = idx === 0 ? "#8fd3c2" : "#a8e6cf"; ctx.beginPath(); ctx.arc(p.sx, p.sy - 11, Math.max(6, 0.45 * p.scale), 0, Math.PI * 2); ctx.fill(); });
+      if (d.rocks) { const p = project(island.x - 0.52 * r, 0.4 + bob, island.z + 0.52 * r); ctx.fillStyle = "#cfc7d9"; ctx.beginPath(); ctx.ellipse(p.sx, p.sy, Math.max(5, 0.35 * p.scale), Math.max(3.5, 0.22 * p.scale), 0, 0, Math.PI * 2); ctx.fill(); }
+      if (d.cat) { const p = project(island.x + 0.35 * r, 0.6 + bob, island.z + 0.42 * r); ctx.fillStyle = "#ffd6a5"; ctx.beginPath(); ctx.arc(p.sx, p.sy - 4, 5, 0, Math.PI * 2); ctx.fill(); }
+      if (d.bird) { const ang = time * 1.4 + island.z, p = project(island.x + Math.cos(ang) * r * 0.7, 4.2 + Math.sin(time * 3) * 0.3, island.z + Math.sin(ang) * r * 0.7); ctx.strokeStyle = "#5c677d"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.sx - 3, p.sy, 3, Math.PI, 0); ctx.arc(p.sx + 3, p.sy, 3, Math.PI, 0); ctx.stroke(); }
+      if (d.maltese) { const ang = time * 1.8, p = project(island.x + Math.cos(ang) * r * 0.55, 0.65 + Math.abs(Math.sin(time * 8)) * 0.25, island.z + Math.sin(ang) * r * 0.55); ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#dcd6d0"; ctx.beginPath(); ctx.arc(p.sx, p.sy - 4, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      if (d.poodle) { const ang = -time * 1.6 + 1.2, p = project(island.x + Math.cos(ang) * r * 0.62, 0.65 + Math.abs(Math.sin(time * 8 + 1)) * 0.25, island.z + Math.sin(ang) * r * 0.62); ctx.fillStyle = "#d97b66"; ctx.beginPath(); ctx.arc(p.sx, p.sy - 4, 4.8, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    const projectedHitboxes = [];
+    function render(now) {
+      const time = (now || 0) * 0.001, w = window.innerWidth, h = window.innerHeight;
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.34); skyGrad.addColorStop(0, "#cdeeff"); skyGrad.addColorStop(0.55, "#eef7ff"); skyGrad.addColorStop(1, "#fff5f8"); ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, w, h * 0.34);
+      const seaGrad = ctx.createLinearGradient(0, h * 0.28, 0, h); seaGrad.addColorStop(0, "#b8e6f5"); seaGrad.addColorStop(0.45, "#8ed1e8"); seaGrad.addColorStop(1, "#6db6d6"); ctx.fillStyle = seaGrad; ctx.fillRect(0, h * 0.28, w, h * 0.72);
+      drawSunAndLightRays(w, h, time);
+      drawTopRainbow(w, h, time);
+      drawClouds(time);
+      drawAlignmentGrid();
+      projectedHitboxes.length = 0;
+      state.islands.map(isl => ({ isl, proj: project(isl.x, Math.sin(time * 1.8 + isl.x) * 0.25, isl.z) }))
+        .sort((a, b) => b.proj.depth - a.proj.depth)
+        .forEach(({ isl, proj }) => {
+          const rx = isl.radius * proj.scale * 0.96, ry = rx * 0.42;
+          ctx.fillStyle = "#f7e7c6"; ctx.beginPath(); ctx.ellipse(proj.sx, proj.sy + 5, rx * 1.05, ry * 1.05, 0, 0, Math.PI * 2); ctx.fill();
+          const turfGrad = ctx.createRadialGradient(proj.sx - rx * 0.3, proj.sy - ry * 0.3, rx * 0.1, proj.sx, proj.sy, rx); turfGrad.addColorStop(0, "#d7f5dc"); turfGrad.addColorStop(1, "#9cd9be");
+          ctx.fillStyle = turfGrad; ctx.beginPath(); ctx.ellipse(proj.sx, proj.sy, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+          if (mode === "editor" && isl.id === selectedId) { ctx.strokeStyle = "#7c5dfa"; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.ellipse(proj.sx, proj.sy, rx * 1.15, ry * 1.15, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+          drawDecor(isl, time); drawBuilding(isl, proj);
+          projectedHitboxes.push({ id: isl.id, cx: proj.sx, cy: proj.sy - ry * 0.4, r: Math.max(24, rx * 0.95) });
+        });
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+
+    function findHitIsland(px, py) { for (let i = projectedHitboxes.length - 1; i >= 0; i--) { const hb = projectedHitboxes[i]; if (Math.hypot(px - hb.cx, py - hb.cy) <= hb.r) return hb.id; } return null; }
+    function deltaScreenToXZ(dx, dy) { const cosY = Math.cos(cam.yaw), sinY = Math.sin(cam.yaw), factor = cam.distance * 0.032; return { dxz: (dx * cosY - dy * sinY * 0.7) * factor, dzz: (dx * (-sinY) - dy * cosY * 0.7) * factor }; }
+    const tooltip = document.getElementById("hover-tooltip"), ttTitle = document.getElementById("tt-title"), ttUrl = document.getElementById("tt-url");
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const hitId = findHitIsland(e.clientX, e.clientY);
+      drag.active = true; drag.moved = false; drag.lastX = e.clientX; drag.lastY = e.clientY;
+      if (mode === "editor" && hitId) { drag.mode = "island"; drag.islandId = hitId; selectedId = hitId; syncEditorUI(); }
+      else { drag.mode = "camera"; drag.islandId = null; }
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (drag.active) {
+        const dx = e.clientX - drag.lastX, dy = e.clientY - drag.lastY;
+        if (Math.hypot(dx, dy) > 3) drag.moved = true;
+        if (drag.mode === "island" && drag.islandId) {
+          const isl = state.islands.find(x => x.id === drag.islandId);
+          if (isl) { const { dxz, dzz } = deltaScreenToXZ(dx, dy); isl.x = Number(clamp(isl.x + dxz, -36, 36).toFixed(1)); isl.z = Number(clamp(isl.z + dzz, -36, 36).toFixed(1)); resolveIslandCollisions(isl); syncEditorUI(); }
+        } else { cam.yaw += dx * 0.008; cam.pitch = clamp(cam.pitch + dy * 0.006, 0.25, 1.15); }
+        drag.lastX = e.clientX; drag.lastY = e.clientY; return;
+      }
+      const hitId = findHitIsland(e.clientX, e.clientY);
+      if (hitId) {
+        const isl = state.islands.find(x => x.id === hitId);
+        ttTitle.textContent = isl.name; ttUrl.textContent = mode === "visitor" ? `點擊開新分頁：${isl.url}` : "拖曳可移動島嶼・點擊選取";
+        tooltip.style.display = "block"; tooltip.style.left = `${e.clientX + 14}px`; tooltip.style.top = `${e.clientY + 14}px`; wrap.style.cursor = mode === "editor" ? "move" : "pointer";
+      } else { tooltip.style.display = "none"; wrap.style.cursor = "grab"; }
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (drag.active && drag.mode === "island" && drag.moved) {
+        const isl = state.islands.find(x => x.id === drag.islandId);
+        if (isl) { isl.x = snapValue(isl.x); isl.z = snapValue(isl.z); resolveIslandCollisions(isl); }
+        saveState(); syncEditorUI();
+      }
+      if (drag.active && !drag.moved) {
+        const hitId = findHitIsland(e.clientX, e.clientY);
+        if (hitId) {
+          const isl = state.islands.find(x => x.id === hitId);
+          if (mode === "visitor") { islandAudio.playChime(); window.open(sanitizeGameUrl(isl?.url), "_blank", "noopener,noreferrer"); }
+          else { selectedId = hitId; syncEditorUI(); }
+        }
+      }
+      drag.active = false; drag.islandId = null;
+    });
+    canvas.addEventListener("wheel", (e) => { e.preventDefault(); cam.distance = clamp(cam.distance + e.deltaY * 0.03, 22, 90); }, { passive: false });
+
+    const btnMusic = document.getElementById("btn-music-toggle"), volSlider = document.getElementById("music-volume");
+    btnMusic.addEventListener("click", () => { if (islandAudio.isEnabled()) { islandAudio.stop(); btnMusic.textContent = "🎵 音樂：關"; btnMusic.classList.remove("active"); } else { islandAudio.start(); btnMusic.textContent = "🎵 音樂：開"; btnMusic.classList.add("active"); } });
+    volSlider.addEventListener("input", () => islandAudio.setVolume(parseFloat(volSlider.value)));
+
+    const btnVisitor = document.getElementById("btn-mode-visitor"), btnEditor = document.getElementById("btn-mode-editor"), editorToolbar = document.getElementById("editor-toolbar"), editorPanel = document.getElementById("editor-panel"), helperNote = document.getElementById("helper-note");
+    function setMode(nextMode) {
+      mode = nextMode;
+      btnVisitor.classList.toggle("active", mode === "visitor"); btnEditor.classList.toggle("active", mode === "editor");
+      editorToolbar.style.display = mode === "editor" ? "flex" : "none"; editorPanel.classList.toggle("open", mode === "editor");
+      helperNote.textContent = mode === "visitor" ? "訪客模式：拖曳旋轉視角・滾輪縮放・點擊島嶼開啟遊戲或連結" : "編輯模式：直接拖曳島嶼移動位置・填寫 ./games/... 路徑・右側可精調";
+      syncEditorUI();
+    }
+    btnVisitor.addEventListener("click", () => setMode("visitor")); btnEditor.addEventListener("click", () => setMode("editor"));
+
+    const chipsWrap = document.getElementById("island-chips"), inpName = document.getElementById("inp-name"), inpUrl = document.getElementById("inp-url"), inpX = document.getElementById("inp-x"), inpZ = document.getElementById("inp-z"), inpRadius = document.getElementById("inp-radius"), inpRot = document.getElementById("inp-rot"), inpBuilding = document.getElementById("inp-building"), inpColor = document.getElementById("inp-color");
+    const chkTrees = document.getElementById("chk-trees"), chkRocks = document.getElementById("chk-rocks"), chkCat = document.getElementById("chk-cat"), chkBird = document.getElementById("chk-bird"), chkMaltese = document.getElementById("chk-maltese"), chkPoodle = document.getElementById("chk-poodle");
+    function getSelected() { return state.islands.find(x => x.id === selectedId) || state.islands[0] || null; }
+    function syncEditorUI() {
+      chipsWrap.innerHTML = "";
+      state.islands.forEach(isl => { const chip = document.createElement("button"); chip.type = "button"; chip.className = "island-chip" + (isl.id === selectedId ? " selected" : ""); chip.textContent = isl.name; chip.onclick = () => { selectedId = isl.id; syncEditorUI(); }; chipsWrap.appendChild(chip); });
+      const isl = getSelected(); if (!isl) return; selectedId = isl.id;
+      inpName.value = isl.name; inpUrl.value = isl.url; inpX.value = isl.x; inpZ.value = isl.z; inpRadius.value = isl.radius; inpRot.value = isl.rotation || 0; inpBuilding.value = isl.building || "cottage"; inpColor.value = isl.buildingColor || "#f5a99b";
+      document.getElementById("val-x").textContent = isl.x; document.getElementById("val-z").textContent = isl.z; document.getElementById("val-radius").textContent = isl.radius; document.getElementById("val-rot").textContent = `${isl.rotation || 0}°`;
+      const d = isl.decor || {}; chkTrees.checked = !!d.trees; chkRocks.checked = !!d.rocks; chkCat.checked = !!d.cat; chkBird.checked = !!d.bird; chkMaltese.checked = !!d.maltese; chkPoodle.checked = !!d.poodle;
+    }
+    [inpName, inpUrl, inpX, inpZ, inpRadius, inpRot, inpBuilding, inpColor, chkTrees, chkRocks, chkCat, chkBird, chkMaltese, chkPoodle].forEach(el => {
+      const update = () => {
+        const isl = getSelected(); if (!isl) return;
+        isl.name = (inpName.value || "").trim().slice(0, 40) || "未命名島嶼";
+        isl.url = sanitizeGameUrl(inpUrl.value);
+        isl.x = clamp(inpX.value, -36, 36); isl.z = clamp(inpZ.value, -36, 36);
+        isl.radius = clamp(inpRadius.value, 4.5, 12); isl.rotation = Math.round(clamp(inpRot.value, 0, 360));
+        isl.building = VALID_BUILDINGS.has(inpBuilding.value) ? inpBuilding.value : "cottage";
+        isl.buildingColor = inpColor.value;
+        isl.decor = { trees: chkTrees.checked, rocks: chkRocks.checked, cat: chkCat.checked, bird: chkBird.checked, maltese: chkMaltese.checked, poodle: chkPoodle.checked };
+        resolveIslandCollisions(isl); saveState(); syncEditorUI();
+      };
+      el.addEventListener("input", update); el.addEventListener("change", update);
+    });
+
+    const btnSnap = document.getElementById("btn-snap-grid"); btnSnap.addEventListener("click", () => { snapToGrid = !snapToGrid; btnSnap.textContent = `對齊網格：${snapToGrid ? "開" : "關"}`; btnSnap.classList.toggle("active", snapToGrid); }); btnSnap.classList.add("active");
+    document.getElementById("btn-add-island").addEventListener("click", () => { const id = "isl-" + Date.now(), palette = ["#f5a99b", "#8ec5fc", "#b8a9e8", "#f7d488", "#8fd3c2"]; state.islands.push(normalizeIsland({ id, name: `遊戲島 ${state.islands.length + 1}`, url: `./games/game-${state.islands.length + 1}/`, x: 0, z: 0, radius: 7.0, building: "cottage", buildingColor: palette[state.islands.length % palette.length], rotation: 0, decor: { trees: true, rocks: true, cat: true, bird: false, maltese: false, poodle: false } }, state.islands.length)); distributeIslandsEvenly(); selectedId = id; saveState(); syncEditorUI(); });
+    document.getElementById("btn-layout-even").addEventListener("click", () => { distributeIslandsEvenly(); saveState(); syncEditorUI(); });
+    document.getElementById("btn-delete-island").addEventListener("click", () => { if (state.islands.length <= 1) return alert("至少需要保留一座島嶼喔！"); state.islands = state.islands.filter(x => x.id !== selectedId); distributeIslandsEvenly(); selectedId = state.islands[0].id; saveState(); syncEditorUI(); });
+    document.getElementById("btn-reset-default").addEventListener("click", () => { localStorage.removeItem(STORAGE_KEY); state = { islands: INITIAL_STATE.islands.map(normalizeIsland) }; selectedId = state.islands[0].id; syncEditorUI(); });
+    document.getElementById("btn-export-json").addEventListener("click", () => downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" }), "islands-config.json"));
+    document.getElementById("import-json-input").addEventListener("change", (e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { try { const parsed = JSON.parse(String(reader.result)); if (!Array.isArray(parsed.islands) || parsed.islands.length === 0) throw new Error("格式不符"); state = { islands: parsed.islands.map(normalizeIsland) }; selectedId = state.islands[0].id; saveState(); syncEditorUI(); alert("已成功匯入島嶼設定檔！"); } catch (err) { alert("JSON 設定檔格式有誤，請確認後再試。"); } }; reader.readAsText(file, "utf-8"); e.target.value = ""; });
+    document.getElementById("btn-export-html").addEventListener("click", () => {
+      const clone = document.documentElement.cloneNode(true);
+      const toolbar = clone.querySelector("#editor-toolbar");
+      const panel = clone.querySelector("#editor-panel");
+      if (toolbar) toolbar.setAttribute("style", "display:none;");
+      if (panel) panel.classList.remove("open");
+      const rawHtml = "<!DOCTYPE html>\n" + clone.outerHTML;
+      const serialized = JSON.stringify(state).replace(/</g, "\\u003c");
+      const exported = rawHtml.replace(/const INITIAL_STATE = \{[\s\S]*?\n    \};/, `const INITIAL_STATE = ${serialized};`);
+      downloadBlob(new Blob([exported], { type: "text/html;charset=utf-8" }), "index.html");
+    });
+    function downloadBlob(blob, filename) { const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    syncEditorUI();
+  </script>
+</body>
+</html>
